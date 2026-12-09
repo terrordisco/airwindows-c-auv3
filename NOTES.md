@@ -1386,8 +1386,8 @@ text is hidden, primary ink (white at night, like the favorite star) while it sh
 
 ## Accessibility pass, haptic tick, gliding controls (2026-12-09)
 
-Sveinbjörn's go-ahead on the two unparked roadmap items. Context menus on effect rows were offered
-and declined. The two leftovers from the 2026-09-30 HIG audit (three-line menu button, Back on the
+Sveinbjörn's go-ahead on the two unparked roadmap items. Context menus on effect rows were first
+declined, then asked for "if it fits the UX schema" (see the end of this section). The two leftovers from the 2026-09-30 HIG audit (three-line menu button, Back on the
 right in the description pane) were not touched: still his call.
 
 **VoiceOver.** Faders and pots could be read but not changed. Each parameter is now ONE adjustable
@@ -1447,3 +1447,14 @@ broke iOS 17 before, but that is reasoning, not a test.
 because the app then opens on that effect instead of the browser. The pin lives in the simulator's
 device-wide preferences and survives uninstalling the app. Clear it with
 `xcrun simctl spawn <id> defaults delete group.com.terrordisco.airwindows.consolidated airwindows.defaultEffect`.
+
+**Touch-and-hold menu on effect rows** (same day, later). Sveinbjörn: add it "if it fits the UX
+schema". Claude's judgement that it does: it is the system's standard context menu (the HIG pattern
+for actions on a list item), it adds no function of its own (every entry is a shortcut to a button
+on the effect card or description page), and taps are untouched, so the 2026-09-28 rule "a row tap
+never selects" still holds: Select in the menu is as explicit as the card's Select button. Entries:
+Select; Add to / Remove from Favorites; Make / Remove as Default Effect; Blog Post; YouTube Video
+(the last two only when the effect has them). `EffectRowMenu` in `CompactBrowserView.swift`,
+attached with `.contextMenu`, which is the system's own interaction, not a SwiftUI gesture added
+to the row. `EffectRowMenuUITests` checks a tap still raises the card and the menu's Select loads
+the effect. Full UI suite green on the iPad Pro 13" (M5) simulator, iOS 27.2. Not tested on iOS 17.

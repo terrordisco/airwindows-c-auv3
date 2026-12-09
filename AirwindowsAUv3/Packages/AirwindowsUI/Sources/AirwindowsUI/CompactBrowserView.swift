@@ -581,6 +581,11 @@ public struct CompactBrowserView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Touch and hold: the same actions the effect card offers, without
+        // opening the card first. Taps behave exactly as before.
+        .contextMenu {
+            EffectRowMenu(effect: effect, favorites: favorites, onSelect: { select(effect) })
+        }
         .id(effect.registryIndex)
         .accessibilityIdentifier("effectRow")
         .accessibilityLabel(effect.isMono ? effect.name : "\(effect.name), stereo process")
@@ -758,6 +763,54 @@ public struct CompactBrowserView: View {
         guard let picked = catalog.randomEffect() else { return }
         onSelect(picked, catalog.navigationPool)
         onClose()
+    }
+}
+
+// MARK: - Touch-and-hold menu for an effect row
+
+/// What appears when you touch and hold an effect in the list: the system's
+/// standard context menu (Apple's pattern for "things you can do with this
+/// item"). It offers nothing new — every entry is a shortcut to a button
+/// that already exists on the effect card or the description page — so
+/// nobody has to find it to use the plugin. Wording matches those buttons.
+private struct EffectRowMenu: View {
+    let effect: EffectBrowseModel
+    let favorites: FavoritesStore?
+    let onSelect: () -> Void
+
+    /// The pinned startup effect ("" = none); same key as the pin button.
+    @AppStorage("airwindows.defaultEffect", store: .airwindowsShared)
+    private var defaultEffectName: String = ""
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button(action: onSelect) {
+            Label("Select", systemImage: "checkmark")
+        }
+
+        if let favorites {
+            let isFavorite = favorites.isFavorite(effect.name)
+            Button { favorites.toggle(effect.name) } label: {
+                Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                      systemImage: isFavorite ? "star.slash" : "star")
+            }
+        }
+
+        let isDefault = defaultEffectName == effect.name
+        Button { defaultEffectName = isDefault ? "" : effect.name } label: {
+            Label(isDefault ? "Remove as Default Effect" : "Make Default Effect",
+                  systemImage: isDefault ? "pin.slash" : "pin")
+        }
+
+        if effect.postURL != nil || effect.videoURL != nil {
+            Divider()
+            if let post = effect.postURL {
+                Button { openURL(post) } label: { Label("Blog Post", systemImage: "safari") }
+            }
+            if let video = effect.videoURL {
+                Button { openURL(video) } label: { Label("YouTube Video", systemImage: "play.rectangle") }
+            }
+        }
     }
 }
 
