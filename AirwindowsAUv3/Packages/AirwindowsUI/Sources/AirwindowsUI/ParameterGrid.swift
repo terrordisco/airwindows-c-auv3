@@ -69,8 +69,12 @@ public struct ParameterRow: View {
     /// adjusts. A LOCKED control is disabled — no drag, no double-tap reset —
     /// and dims to read as "held"; only the long press (attached outside the
     /// disabled subtree) still works, to unlock it.
+    ///
+    /// VoiceOver sees the whole thing as one adjustable element, described
+    /// here rather than on the control inside, because a locked control is
+    /// disabled and a disabled view cannot offer the "Unlock" action.
     @ViewBuilder
-    private func lockable<V: View>(_ control: V) -> some View {
+    private func lockable<V: View>(_ control: V, identifier: String) -> some View {
         control
             .disabled(isLocked)
             .opacity(isLocked ? 0.45 : 1)
@@ -85,6 +89,27 @@ public struct ParameterRow: View {
                 // through anyway, which hid it until 2026-11-02).
                 including: onToggleLock == nil ? .subviews : .all
             )
+            .accessibilityElement()
+            .accessibilityIdentifier(identifier)
+            .accessibilityLabel(name)
+            .accessibilityValue(isLocked ? "\(formattedValue), locked" : formattedValue)
+            // One-finger swipe up / down moves the value one notch: the
+            // VoiceOver equivalent of dragging. A locked parameter stays put.
+            .accessibilityAdjustableAction { direction in
+                guard !isLocked else { return }
+                switch direction {
+                case .increment: value = ParameterStepping.nudged(value, up: true, stepCount: stepCount)
+                case .decrement: value = ParameterStepping.nudged(value, up: false, stepCount: stepCount)
+                @unknown default: break
+                }
+            }
+            // The two touch-only gestures, offered by name in VoiceOver's
+            // actions rotor: double-tap (reset) and long press (lock).
+            .accessibilityAction(named: Text("Reset to Default")) {
+                guard !isLocked else { return }
+                value = defaultValue
+            }
+            .modifier(LockAccessibilityAction(isLocked: isLocked, onToggleLock: onToggleLock))
     }
 
     /// Small padlock beside the value when locked.
@@ -157,6 +182,10 @@ public struct ParameterRow: View {
 
                 Spacer(minLength: 0)
             }
+            // VoiceOver: the pot below is the one element for this
+            // parameter (it speaks the name and the value), so the number,
+            // name and readout are not read a second time.
+            .accessibilityHidden(true)
 
             // Empty label — the name already sits in the header above.
             // `.scrollDragControl()` keeps a touch that lands on the pot from
@@ -171,11 +200,8 @@ public struct ParameterRow: View {
                     defaultValue: defaultValue,
                     stepCount: stepCount
                 )
-                .scrollDragControl()
-                .accessibilityElement()
-                .accessibilityIdentifier("parameterPot")
-                .accessibilityLabel(name)
-                .accessibilityValue(formattedValue)
+                .scrollDragControl(),
+                identifier: "parameterPot"
             )
 
             HStack(spacing: 4 * uiScale) {
@@ -186,6 +212,7 @@ public struct ParameterRow: View {
                     .lineLimit(1)
                     .multilineTextAlignment(.center)
             }
+            .accessibilityHidden(true)
         }
     }
 
@@ -215,6 +242,10 @@ public struct ParameterRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            // VoiceOver: the fader below is the one element for this
+            // parameter (it speaks the name and the value), so the number,
+            // name and readout are not read a second time.
+            .accessibilityHidden(true)
 
             // Custom fader: relative-drag, no touch-teleport. See LinearFader.swift.
             // Double-tap resets to the effect's default for this parameter.
@@ -222,11 +253,8 @@ public struct ParameterRow: View {
             // scrolling the workspace, so the drag adjusts the value instead.
             lockable(
                 LinearFader(value: $value, defaultValue: defaultValue, stepCount: stepCount)
-                    .scrollDragControl()
-                    .accessibilityElement()
-                    .accessibilityIdentifier("parameterFader")
-                    .accessibilityLabel(name)
-                    .accessibilityValue(formattedValue)
+                    .scrollDragControl(),
+                identifier: "parameterFader"
             )
         }
     }
@@ -240,6 +268,21 @@ public struct ParameterRow: View {
         return "\(displayValue) \(label)"
     }
 
+}
+
+/// Adds "Lock" / "Unlock" to a parameter's VoiceOver actions, but only when
+/// the long-press-to-lock setting is on (otherwise there is nothing to offer).
+private struct LockAccessibilityAction: ViewModifier {
+    let isLocked: Bool
+    let onToggleLock: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let onToggleLock {
+            content.accessibilityAction(named: Text(isLocked ? "Unlock" : "Lock"), onToggleLock)
+        } else {
+            content
+        }
+    }
 }
 
 /// Parameter grid with adaptive column count.

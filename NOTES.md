@@ -1383,3 +1383,67 @@ text is hidden, primary ink (white at night, like the favorite star) while it sh
   ran on the runner and found nothing (the ten were already gone); the run left one new
   "Created via API" certificate behind, which the next run revokes. So there is normally exactly
   one such certificate on the account between runs.
+
+## Accessibility pass, haptic tick, gliding controls (2026-12-09)
+
+Sveinbjörn's go-ahead on the two unparked roadmap items. Context menus on effect rows were offered
+and declined. The two leftovers from the 2026-09-30 HIG audit (three-line menu button, Back on the
+right in the description pane) were not touched: still his call.
+
+**VoiceOver.** Faders and pots could be read but not changed. Each parameter is now ONE adjustable
+element (`ParameterRow.lockable`): swipe up / down moves the value a notch, and the actions rotor
+offers "Reset to Default" and, when long-press locking is on, "Lock" / "Unlock". The number, name
+and readout above the control are hidden from VoiceOver so nothing is read twice. The In / Out pots
+got the same (`LevelPot`, "Reset to Unity"). A notch is 5% of the range for a continuous parameter
+and one case for a stepped one; the arithmetic is in `ParameterStepping.swift`. The accessibility
+modifiers sit on the lockable wrapper, outside `.disabled(isLocked)`, because a disabled view cannot
+offer "Unlock". No gesture was added or changed.
+
+**System settings**, all in `SystemAccessibility.swift`:
+- Reduce Motion: drawers, browser pages and the help banner fade instead of sliding
+  (`AnyTransition.slide(from:reduceMotion:)`), and the gliding controls below are skipped.
+- Increase Contrast: fader and pot tracks and the header buttons' outlines are drawn darker
+  (`outlineOpacity`); the menu's unchosen options ("Auto / Night / Day") become readable
+  (`unchosenOptionInk`). Normal appearance is unchanged.
+- Larger Text: the system text size multiplies the UI scale (`UIScaleConfig.effectiveScale`,
+  factor 0.88 at the smallest size to 1.6 at the largest, capped at 1.5 overall). Not Apple's text
+  styles: every size here already hangs off one scale. The menu's slider still shows the user's own
+  value. Checked by screenshot at the largest size on the iPad Pro 13" and iPhone 17 Pro simulators:
+  both reflow and fit. Not checked: a small host window (AUM, GarageBand strip) at large sizes.
+
+**Touch targets.** The 40pt header and drawer buttons (`CompactChromeButton`) accept touches 2pt
+beyond each edge, so 44pt, without moving anything. Rows and pins were already 44.
+
+**Hardware keyboard.** Deliberately nothing: inside a host the keyboard is the host's.
+
+**Haptic tick** (iPhone only; an iPad has no haptic engine): a tick each time a drag crosses into
+another case of a stepped parameter, a tick when an In / Out pot catches on unity, a light tap on
+double-tap reset. Driven by what the finger does, never by the value: host automation or Random can
+move a value many times a second and must not buzz the phone. `sensoryFeedback` in `LinearFader`
+and `PotInteractionModifier`.
+
+**Gliding controls.** Random, Reset, Undo, Redo and Recall Settings run inside one 0.28 s animation
+(`glidingControls` in `AirwindowsAUView`), so faders and pot arcs travel to their new values.
+`PotValueShape` gained `animatableData` for that. Undo / Redo that switch to another effect are
+not animated (`undoSwitchesEffect` / `redoSwitchesEffect`). One short animation per button press;
+nothing animates while idle.
+
+**Tests.**
+- `Packages/AirwindowsUI/Tests`: 12 unit tests for the stepping and text-size arithmetic. The
+  package does not build for the Mac (UIKit colours), so they run on a simulator:
+  `xcodebuild test -scheme AirwindowsUI -destination …` from the package folder. CI does not run them.
+- `AccessibilityAuditUITests`: Apple's accessibility audit on the effect page, menu and browser.
+  Opt-in (`TEST_RUNNER_ACCESSIBILITY_AUDIT=1`) so a finding on a new effect cannot stop the Monday
+  release. Contrast, Dynamic Type and Text Clipped are left out; the file's header says why. It found
+  the unreadable value labels fixed above, and passes now.
+- Full UI suite green on the iPad Pro 13" (M5) simulator, iOS 27.2.
+
+**Not verified:** VoiceOver itself (needs a device with VoiceOver on), the haptics (need the
+iPhone), anything inside a host, and iOS 17: the 17.5 simulator runtime is still not installed
+(about 8 GB, and the Mac had 58 GB free). No gesture was added, masked or reordered, which is what
+broke iOS 17 before, but that is reasoning, not a test.
+
+**Simulator trap:** `SelectFlowUITests` fails on a simulator where a default effect is pinned,
+because the app then opens on that effect instead of the browser. The pin lives in the simulator's
+device-wide preferences and survives uninstalling the app. Clear it with
+`xcrun simctl spawn <id> defaults delete group.com.terrordisco.airwindows.consolidated airwindows.defaultEffect`.

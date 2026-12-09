@@ -35,6 +35,13 @@ public struct LinearFader: View {
     private let stepCount: Int
 
     @State private var dragStartValue: Double?
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// Haptic tick (felt on iPhone; an iPad has no haptic engine): the case
+    /// the finger is over while dragging a stepped parameter. It follows the
+    /// FINGER, not the value: the host's automation or Random can move a
+    /// value many times a second, and that must not buzz the phone.
+    @State private var dragStepIndex: Int?
 
     public init(
         value: Binding<Double>,
@@ -64,7 +71,7 @@ public struct LinearFader: View {
             ZStack(alignment: .leading) {
                 // Background track
                 Capsule()
-                    .fill(Color.secondary.opacity(0.25))
+                    .fill(Color.secondary.opacity(outlineOpacity(0.25, contrast: contrast)))
                     .frame(height: trackHeight)
 
                 // Step dots — one per case, centered on the bin midpoint.
@@ -118,9 +125,13 @@ public struct LinearFader: View {
                         let span = range.upperBound - range.lowerBound
                         let delta = Double(gesture.translation.width / trackWidth) * span
                         value = min(range.upperBound, max(range.lowerBound, start + delta))
+                        // Tick when the drag crosses into another case.
+                        let index = ParameterStepping.stepIndex(of: value, stepCount: stepCount, in: range)
+                        if index != dragStepIndex { dragStepIndex = index }
                     }
                     .onEnded { _ in
                         dragStartValue = nil
+                        dragStepIndex = nil
                         if stepCount >= 2 {
                             value = snappedToNearestStep(value)
                         }
@@ -130,6 +141,9 @@ public struct LinearFader: View {
                 defaultValue: defaultValue,
                 value: $value
             ))
+            // Only between two cases (old and new both set): touching down
+            // and lifting off are not ticks.
+            .sensoryFeedback(.selection, trigger: dragStepIndex) { old, new in old != nil && new != nil }
         }
         .frame(height: handleSize)
     }
@@ -161,6 +175,8 @@ public struct LinearFader: View {
 private struct DoubleTapResetModifier: ViewModifier {
     let defaultValue: Double?
     @Binding var value: Double
+    /// Counts resets, so each one gives a light tap of haptic feedback.
+    @State private var resetCount = 0
 
     func body(content: Content) -> some View {
         if let defaultValue {
@@ -170,8 +186,10 @@ private struct DoubleTapResetModifier: ViewModifier {
             content.simultaneousGesture(
                 TapGesture(count: 2).onEnded {
                     value = defaultValue
+                    resetCount += 1
                 }
             )
+            .sensoryFeedback(.impact(weight: .light), trigger: resetCount)
         } else {
             content
         }

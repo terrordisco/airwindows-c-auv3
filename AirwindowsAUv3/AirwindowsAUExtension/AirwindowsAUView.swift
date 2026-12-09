@@ -76,6 +76,15 @@ struct AirwindowsAUView: View {
     /// read here — above the point where we override it for our own
     /// subtree — so the Auto appearance can follow it.
     @Environment(\.colorScheme) private var hostScheme
+    /// The system's text size. Multiplies the UI scale (see
+    /// `UIScaleConfig.effectiveScale`), so asking iOS for larger text makes
+    /// the whole plugin larger.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var effectiveUIScale: CGFloat {
+        UIScaleConfig.effectiveScale(base: CGFloat(uiScale), textSize: dynamicTypeSize)
+    }
+    /// The system's Reduce Motion setting (Settings › Accessibility › Motion).
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Day / Night / Auto appearance, stored as `AirwindowsAppearance`'s raw
     /// value. Empty until `.task` runs `migratingLegacy()`, which maps the
     /// old `airwindows.darkMode` Bool (existing installs keep their look; a
@@ -200,7 +209,7 @@ struct AirwindowsAUView: View {
                     compactBrowser
                         .compositingGroup()
                         .shadow(color: .black.opacity(0.18), radius: 16, x: 4)
-                        .transition(.move(edge: .leading))
+                        .transition(.slide(from: .leading, reduceMotion: reduceMotion))
                         .zIndex(2)
                 }
             }
@@ -209,7 +218,7 @@ struct AirwindowsAUView: View {
                 // dark, GarageBand is light, etc.).
                 .environment(\.colorScheme, resolvedScheme)
                 // Global UI scale: every sized view in AirwindowsUI reads this.
-                .environment(\.uiScale, CGFloat(uiScale))
+                .environment(\.uiScale, effectiveUIScale)
                 // Live container size — research instrument for the responsive
                 // UI work (os_log below). See ContainerSize.swift.
                 .environment(\.containerSize, geo.size)
@@ -224,7 +233,7 @@ struct AirwindowsAUView: View {
                 .sheet(isPresented: $showAbout) {
                     AboutView(onClose: { showAbout = false })
                         .environment(\.colorScheme, resolvedScheme)
-                        .environment(\.uiScale, CGFloat(uiScale))
+                        .environment(\.uiScale, effectiveUIScale)
                         }
             .task {
                 // Map the legacy dark-mode Bool onto the Day/Night/Auto
@@ -328,6 +337,22 @@ struct AirwindowsAUView: View {
         containerLog.log("container size: \(Int(size.width.rounded())) x \(Int(size.height.rounded())) pt")
     }
 
+    /// How long faders and pots take to glide to new values.
+    private static let controlGlide: Animation = .snappy(duration: 0.28)
+
+    /// Runs a change that moves many controls at once (Random, Reset, Undo,
+    /// Redo) so the faders and pots glide to their new values instead of
+    /// jumping — the eye can follow what changed. One short animation per
+    /// button press; nothing runs while the plugin is just sitting there.
+    /// Skipped when the system's Reduce Motion is on, or when `skip` is true.
+    private func glidingControls(unless skip: Bool = false, _ change: () -> Void) {
+        if reduceMotion || skip {
+            change()
+        } else {
+            withAnimation(Self.controlGlide, change)
+        }
+    }
+
     /// First-launch auto-match: derive the starting scale from the container's
     /// short side so a smaller iPad opens at the same density a 13" shows at
     /// 100%. One-shot — guarded by `uiScaleAutoSet` — and ignores the early
@@ -408,12 +433,12 @@ struct AirwindowsAUView: View {
             onPrevious: { viewModel.selectPreviousEffect() },
             onNext: { viewModel.selectNextEffect() },
             onOpenBrowser: { openBrowser() },
-            onReset: { viewModel.resetParameters(excluding: parameterLocks.locked(for: effect.name)) },
-            onRandomize: { viewModel.randomizeParameters(excluding: parameterLocks.locked(for: effect.name)) },
+            onReset: { glidingControls { viewModel.resetParameters(excluding: parameterLocks.locked(for: effect.name)) } },
+            onRandomize: { glidingControls { viewModel.randomizeParameters(excluding: parameterLocks.locked(for: effect.name)) } },
             isLimiterOn: limiterEnabled,
             onToggleLimiter: { limiterEnabled.toggle() },
-            onUndo: { viewModel.undo() },
-            onRedo: { viewModel.redo() },
+            onUndo: { glidingControls(unless: viewModel.undoSwitchesEffect) { viewModel.undo() } },
+            onRedo: { glidingControls(unless: viewModel.redoSwitchesEffect) { viewModel.redo() } },
             canUndo: viewModel.canUndo,
             canRedo: viewModel.canRedo,
             appearance: appearance,
@@ -437,7 +462,7 @@ struct AirwindowsAUView: View {
             },
             onRecallSettings: {
                 if let values = savedSettings.savedValues(for: effect.name) {
-                    viewModel.applySavedSettings(values)
+                    glidingControls { viewModel.applySavedSettings(values) }
                 }
             },
             onClearSavedSettings: { savedSettings.clear(effect.name) },

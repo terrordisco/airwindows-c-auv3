@@ -138,6 +138,12 @@ final class AirwindowsAudioUnitViewModel {
 
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
+    /// True when the next Undo / Redo would load a different effect, not
+    /// just move this effect's controls. The view uses it to decide whether
+    /// to animate: controls gliding to new values reads well, a whole page
+    /// morphing into another effect does not.
+    var undoSwitchesEffect: Bool { undoStack.last.map { $0.effectIndex != effectIndex } ?? false }
+    var redoSwitchesEffect: Bool { redoStack.last.map { $0.effectIndex != effectIndex } ?? false }
 
     init() {}
 

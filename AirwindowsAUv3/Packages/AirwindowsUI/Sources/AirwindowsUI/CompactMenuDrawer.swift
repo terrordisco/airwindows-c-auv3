@@ -107,6 +107,7 @@ public struct CompactMenuDrawer: View {
     public let uiScale: Binding<Double>?
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var showClearSavedSettingsDialog = false
 
     public init(
@@ -420,9 +421,9 @@ public struct CompactMenuDrawer: View {
                     titleView: {
                         // "Pots / Sliders" with the active style in primary ink.
                         HStack(spacing: 0) {
-                            Text("Pots").foregroundStyle(useRotaryPots ? Color.primary : Color.secondary.opacity(0.6))
-                            Text(" / ").foregroundStyle(Color.secondary.opacity(0.6))
-                            Text("Sliders").foregroundStyle(useRotaryPots ? Color.secondary.opacity(0.6) : Color.primary)
+                            Text("Pots").foregroundStyle(useRotaryPots ? Color.primary : unchosenOptionInk(contrast: contrast))
+                            Text(" / ").foregroundStyle(unchosenOptionInk(contrast: contrast))
+                            Text("Sliders").foregroundStyle(useRotaryPots ? unchosenOptionInk(contrast: contrast) : Color.primary)
                         }
                     },
                     trailing: { StyleSwitchGlyph(isOn: !useRotaryPots) },
@@ -613,14 +614,16 @@ private struct ChoiceIndicator: View {
     let options: [String]
     let current: String
 
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
         HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { i, option in
                 if i > 0 {
-                    Text(" / ").foregroundStyle(Color.secondary.opacity(0.6))
+                    Text(" / ").foregroundStyle(unchosenOptionInk(contrast: contrast))
                 }
                 Text(option)
-                    .foregroundStyle(option == current ? Color.primary : Color.secondary.opacity(0.6))
+                    .foregroundStyle(option == current ? Color.primary : unchosenOptionInk(contrast: contrast))
             }
         }
         .font(.system(size: 12))
@@ -685,6 +688,12 @@ struct CompactChromeButton: View {
     let action: () -> Void
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// The button draws 40pt square but accepts touches 2pt beyond each
+    /// edge, which makes the touch target Apple's minimum of 44pt without
+    /// moving anything in the header.
+    private static let touchOutset: CGFloat = 2
 
     var body: some View {
         Button(action: action) {
@@ -698,9 +707,9 @@ struct CompactChromeButton: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 9)
-                        .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
+                        .stroke(Color.secondary.opacity(outlineOpacity(0.35, contrast: contrast)), lineWidth: 1)
                 )
-                .contentShape(Rectangle())
+                .contentShape(Rectangle().inset(by: -Self.touchOutset))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibility)

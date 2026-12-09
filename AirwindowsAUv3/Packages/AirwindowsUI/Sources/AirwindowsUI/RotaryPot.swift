@@ -35,6 +35,7 @@ public struct RotaryPot: View {
     private let stepCount: Int
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     @State private var dragStartValue: Double?
 
@@ -154,7 +155,7 @@ public struct RotaryPot: View {
                     radius: arcRadius
                 )
                 .stroke(
-                    Color.secondary.opacity(0.35),
+                    Color.secondary.opacity(outlineOpacity(0.35, contrast: contrast)),
                     style: StrokeStyle(
                         lineWidth: strokeWeight,
                         lineCap: .round,
@@ -266,9 +267,20 @@ private struct PotInteractionModifier: ViewModifier {
     @State private var smoothedSpeed: CGFloat = 0
     @State private var unityLatched: Bool = false
 
+    /// Haptic ticks (felt on iPhone; an iPad has no haptic engine). Each
+    /// counts something the FINGER did, never the value itself: the host's
+    /// automation or Random can move a value many times a second, and that
+    /// must not buzz the phone.
+    @State private var dragStepIndex: Int?
+    @State private var resetCount = 0
+    @State private var latchCount = 0
+
     func body(content: Content) -> some View {
         if isInteractive {
             content
+                .sensoryFeedback(.selection, trigger: dragStepIndex) { old, new in old != nil && new != nil }
+                .sensoryFeedback(.selection, trigger: latchCount)
+                .sensoryFeedback(.impact(weight: .light), trigger: resetCount)
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { gesture in
@@ -291,12 +303,19 @@ private struct PotInteractionModifier: ViewModifier {
                             // mid-gesture without two competing detents.
                             if stepCount >= 2 {
                                 value = clamped
+                                // Tick when the drag crosses into another case.
+                                let index = ParameterStepping.stepIndex(of: clamped, stepCount: stepCount, in: range)
+                                if index != dragStepIndex { dragStepIndex = index }
                             } else {
+                                let wasLatched = unityLatched
                                 value = applyUnityDetent(toRawValue: clamped, span: span)
+                                // Tick when the level catches on unity (0 dB).
+                                if unityLatched && !wasLatched { latchCount += 1 }
                             }
                         }
                         .onEnded { _ in
                             dragStartValue = nil
+                            dragStepIndex = nil
                             lastSample = nil
                             smoothedSpeed = 0
                             unityLatched = false
@@ -312,6 +331,7 @@ private struct PotInteractionModifier: ViewModifier {
                 .simultaneousGesture(
                     TapGesture(count: 2).onEnded {
                         value = defaultValue
+                        resetCount += 1
                     }
                 )
         } else {
@@ -429,7 +449,16 @@ private struct PotStepDotsShape: Shape {
 /// With `lineJoin: .round`, the 90° turn from arc to indicator is rendered
 /// as a smooth rounded corner instead of a visible T-junction.
 private struct PotValueShape: Shape {
-    let value: Double
+    var value: Double
+
+    /// Lets SwiftUI draw the in-between frames when the value is changed
+    /// inside an animation (Random, Reset, Undo): the arc sweeps to its new
+    /// position instead of jumping. A finger drag sets the value outside any
+    /// animation, so it still tracks the finger exactly.
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
     let startDegrees: Double
     let sweepDegrees: Double
     let outerRadius: CGFloat

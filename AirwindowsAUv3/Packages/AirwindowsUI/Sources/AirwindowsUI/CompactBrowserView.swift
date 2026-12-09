@@ -43,6 +43,8 @@ public struct CompactBrowserView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.uiScale) private var uiScale
     @Environment(\.containerSize) private var containerSize
+    /// The system's Reduce Motion setting: sliding panels fade instead (see SystemAccessibility.swift).
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Header top inset: clears Stage Manager's window controls on iPad when
     /// the container is tall enough (see CompactChrome).
@@ -188,21 +190,21 @@ public struct CompactBrowserView: View {
             if categoriesVisible {
                 categoriesPage
                     .frame(width: columnWidth)
-                    .transition(.move(edge: .leading))
+                    .transition(.slide(from: .leading, reduceMotion: reduceMotion))
                     .zIndex(0)
             }
             if effectsVisible {
                 if categoriesVisible { columnDivider }
                 effectsPage(showBack: !categoriesVisible, showCard: maxFit == 1, showClose: !categoriesVisible && !descriptionVisible)
                     .frame(width: columnWidth)
-                    .transition(.move(edge: .trailing))
+                    .transition(.slide(from: .trailing, reduceMotion: reduceMotion))
                     .zIndex(1)
             }
             if descriptionVisible {
                 if effectsVisible { columnDivider }
                 descriptionPage(for: describedEffect, showBack: !effectsVisible, showClose: !categoriesVisible)
                     .frame(width: columnWidth)
-                    .transition(.move(edge: .trailing))
+                    .transition(.slide(from: .trailing, reduceMotion: reduceMotion))
                     .zIndex(2)
             }
         }
@@ -535,7 +537,7 @@ public struct CompactBrowserView: View {
 
             if showCard, let highlighted, effects.contains(highlighted) {
                 effectCard(for: highlighted, linksToDescription: true)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.slide(from: .bottom, reduceMotion: reduceMotion).combined(with: .opacity))
             }
         }
         .animation(.spring(duration: 0.25, bounce: 0), value: highlighted)

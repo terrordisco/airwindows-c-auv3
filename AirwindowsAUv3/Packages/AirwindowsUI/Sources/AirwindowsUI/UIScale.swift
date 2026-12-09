@@ -57,6 +57,51 @@ public enum UIScaleConfig {
         Swift.min(Swift.max(value, minimum), maximum)
     }
 
+    // MARK: System text size
+
+    /// The largest scale the system's text size may push the UI to. Above
+    /// the slider's own `maximum` on purpose (someone who asks iOS for very
+    /// large text needs more than the slider offers), but capped: a plugin
+    /// often lives in a small host window, and past this the controls no
+    /// longer fit in it.
+    public static let maximumWithLargerText: CGFloat = 1.5
+
+    /// How much the system's text size (Settings › Display & Brightness ›
+    /// Text Size, and the larger sizes under Accessibility) multiplies the
+    /// UI scale. 1.0 at the system default, "Large".
+    ///
+    /// Why a multiplier and not Apple's text styles: every size in this UI
+    /// (type, controls, spacing) already hangs off one scale so the layout
+    /// reflows as a whole. Feeding the system setting into that scale makes
+    /// the plugin honour it without a second, competing sizing system. The
+    /// steps are gentler than iOS's own (its largest text is about 3× the
+    /// default) because here the controls grow along with the text.
+    public static func textSizeFactor(for size: DynamicTypeSize) -> CGFloat {
+        switch size {
+        case .xSmall: return 0.88
+        case .small: return 0.92
+        case .medium: return 0.96
+        case .large: return 1.0
+        case .xLarge: return 1.08
+        case .xxLarge: return 1.16
+        case .xxxLarge: return 1.24
+        case .accessibility1: return 1.32
+        case .accessibility2: return 1.40
+        case .accessibility3: return 1.48
+        case .accessibility4: return 1.55
+        case .accessibility5: return 1.60
+        @unknown default: return 1.0
+        }
+    }
+
+    /// The scale the views actually draw at: the user's slider value times
+    /// the system text-size factor, kept between `minimum` and
+    /// `maximumWithLargerText`. The slider keeps showing (and storing) the
+    /// user's own value; the text size is applied on top, live.
+    public static func effectiveScale(base: CGFloat, textSize: DynamicTypeSize) -> CGFloat {
+        Swift.min(Swift.max(clamp(base) * textSizeFactor(for: textSize), minimum), maximumWithLargerText)
+    }
+
     /// Fresh-install default on an iPhone. The container-based auto-match
     /// below would clamp a 390pt phone to `minimum` (0.65), which is too
     /// small to hit; the compact layout is designed around this value instead.

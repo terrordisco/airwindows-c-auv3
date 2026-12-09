@@ -112,6 +112,8 @@ public struct CompactWorkspaceView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.uiScale) private var uiScale
     @Environment(\.containerSize) private var containerSize
+    /// The system's Reduce Motion setting: sliding panels fade instead (see SystemAccessibility.swift).
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showMenu = false
     /// Help mode: tap anything to see what it does (see HelpMode.swift).
     /// Owned here so it survives switching effects and reaches both the
@@ -277,7 +279,7 @@ public struct CompactWorkspaceView: View {
                     .frame(width: drawerWidth)
                     .compositingGroup()
                     .shadow(color: .black.opacity(0.18), radius: 16, x: -4)
-                    .transition(.move(edge: .trailing))
+                    .transition(.slide(from: .trailing, reduceMotion: reduceMotion))
                     .zIndex(2)
             }
         }
@@ -326,7 +328,7 @@ public struct CompactWorkspaceView: View {
             hairline
             if helpMode.isOn {
                 HelpBanner(onDone: { helpMode.isOn = false })
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.slide(from: .top, reduceMotion: reduceMotion).combined(with: .opacity))
                 hairline
             }
             levelsRow
@@ -747,14 +749,29 @@ private struct LevelPot: View {
                 value: $value,
                 label: "",
                 size: 34 * uiScale,
-                defaultValue: 1.0,
-                range: 0...2
+                defaultValue: Self.unity,
+                range: Self.range
             )
             if !trailing { readout }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label) level, \(display)")
+        // One adjustable VoiceOver element: swipe up / down moves the level
+        // a notch (5% of the 0...2 range), and "Reset to Unity" stands in
+        // for the double-tap.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) level")
+        .accessibilityValue(display)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: value = ParameterStepping.nudged(value, up: true, stepCount: 0, in: Self.range)
+            case .decrement: value = ParameterStepping.nudged(value, up: false, stepCount: 0, in: Self.range)
+            @unknown default: break
+            }
+        }
+        .accessibilityAction(named: Text("Reset to Unity")) { value = Self.unity }
     }
+
+    private static let range: ClosedRange<Double> = 0...2
+    private static let unity: Double = 1.0
 
     private var readout: some View {
         VStack(alignment: trailing ? .trailing : .leading, spacing: 1) {
