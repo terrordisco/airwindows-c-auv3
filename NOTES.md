@@ -1378,3 +1378,8 @@ text is hidden, primary ink (white at night, like the favorite star) while it sh
   never removes it; ten had piled up (Oct 5 to Nov 23, one per run). Revoked all ten by hand
   (owner's go-ahead) with the new `scripts/asc_revoke_ci_certs.py`; the workflow now runs it before
   every archive. It only touches DEVELOPMENT certificates named exactly "Created via API".
+- 2026-12-09, result: run 48306372355 (dispatch with `release_pending`) shipped 1.0.10 (build 20):
+  on TestFlight, App Store version WAITING_FOR_REVIEW with automatic release. The new cleanup step
+  ran on the runner and found nothing (the ten were already gone); the run left one new
+  "Created via API" certificate behind, which the next run revokes. So there is normally exactly
+  one such certificate on the account between runs.
