@@ -122,6 +122,10 @@
     "post": "https://www.airwindows.com/bezeq3/",
     "video": "https://www.youtube.com/watch?v=6wgLDThos5o"
   },
+  "BezEQ4": {
+    "post": "https://www.airwindows.com/bezeq4/",
+    "video": "https://www.youtube.com/watch?v=cMtid_ZuaAI"
+  },
   "BeziComp": {
     "post": "https://www.airwindows.com/bezicomp/",
     "video": "https://www.youtube.com/watch?v=aZPQlRebO1o"
@@ -1115,6 +1119,10 @@
   "Melt": {
     "post": "https://www.airwindows.com/melt/",
     "video": "https://www.youtube.com/watch?v=aEPrZwP0wtg"
+  },
+  "Meltdown": {
+    "post": "https://www.airwindows.com/meltdown/",
+    "video": "https://www.youtube.com/watch?v=V59w4mzLMRU"
   },
   "MidAmp": {
     "post": "https://www.airwindows.com/midamp/",
