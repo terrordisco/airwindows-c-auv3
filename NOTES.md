@@ -1366,3 +1366,9 @@ text is hidden, primary ink (white at night, like the favorite star) while it sh
 - The iOS 17.5 simulator runtime vanished from this Mac mid-session (2026-11-16, not removed by us);
   the second pass was tested on iOS 27.2 only. Reinstall before the next gesture change:
   `xcodebuild -downloadPlatform iOS -buildVersion 17.5`.
+- 2026-12-09: the weekly release missed two Mondays. Nov 30: GitHub never assigned a macOS runner
+  (capacity; nothing to fix). Dec 7: `DescriptionToggleUITests` lost a tap sent straight after
+  "Close menu" (the drawer's scrim was still fading and took it), so 1.0.10 was not pushed or
+  released. The test now waits for the drawer to be gone, waits for values instead of reading them
+  at once, and re-taps once if a tap is lost. Only this test class was re-run locally (iPad Pro
+  13-inch M5 simulator, passed); the fault itself was not reproduced on the Mac.
