@@ -3,40 +3,24 @@
 ## Now
 
 - [ ] Responsive UI program (rack-height + thin-width) — the layout must be fully usable in containers that are quite short (GarageBand's effect strip, AUM small windows) or quite thin, not just scaled down. Plan: discrete layout modes (`full` / `shortRack` / `thinStrip`) layered on top of the existing continuous uiScale, derived from container size in the root GeometryReader; a priority ladder decides what survives compaction — **the ladder itself is Sveinbjörn's design call** (Claude's strawman for reference: params > title/jogs > IN/OUT > chips→overflow > tagline/description dropped); browser collapses from three columns to a drill-down stack in thin mode. Thresholds come from the host-size research below, designs iterated in Figma (MCP) before SwiftUI. Absorbs the former Later item "Rack-sized UI experiments" (host testing so far: Cubasis/AUM/Logic Pro have no single rack standard, all open in some compact form). Full plan: `.claude/plans/quizzical-floating-globe.md`. +2026-06-11 #feature
-- [x] Research DAW default AUv3 sizes / heights — gather the actual plugin-window dimensions hosts open with (AUM, Logic, GarageBand, Cubasis, Loopy Pro, etc.) to inform the constrained-height / compact-mode layout. Approach: instrument, don't guess — a live container-size readout in the About sheet + os_log on size change ships in the next build so real numbers come straight off each host (testers can report theirs too); `supportedViewConfigurations` logging captures what sizes API-aware hosts offer. First step of the responsive UI program. (2026-10-21) +2026-06-11 #question
 
 ## Next
 
 - [ ] Personal notes per effect — free-text field attached to each effect, visible in the EffectDetailView and/or browser preview. Persists locally. Helps users record context like "this is great on snare bus" or "Sven's vocal chain step 3". Reuses the same UserDefaults-style store as favorites + per-effect settings. Off by default. **Storage layer can be built anytime; the UI placement is parked until the responsive schema lands.** +2026-06-11 #feature #ui-schema
 - [ ] Polish to "Apple built this" — haptics, context menus, animations on state changes. **Parked until the responsive schema lands — polish targets layouts that will change.** +2026-06-11 #polish #ui-schema
 - [ ] Accessibility pass — labels, VoiceOver, keyboard support. **Do once, on the final responsive layouts.** +2026-06-11 #polish #ui-schema
-- [x] Test search — verify the browser search field works on device in the next TestFlight round (2026-10-21) +2026-06-07 #chore
 
 ## Later
 
 - [ ] Persistent Settings overlay across browse↔effect transition — make the Settings box a single persistent element that stays fixed while the browser and effect screens transition behind it (true shared-element feel), instead of two separate same-sized boxes that animate with their screens. Lift it into an overlay above both screens at the AirwindowsAUView level (or a custom matched-geometry transition replacing the fullScreenCover). Width already matched to the sidebar first column as the prerequisite. **Parked until the responsive schema lands — pure chrome/transition work that would be redone wholesale.** +2026-06-11 #polish #ui-schema
 - [ ] Recently used / most used collections +2026-05-30 #feature
-- [ ] Auto-update mechanism for weekly upstream effects #chore
-  - Detection: poll airwindows.com/feed/ (RSS — fires fastest) and
-    baconpaul/airwin2rack git log (DSP — lags Chris's post by days).
-    Open GitHub issue per new event.
-  - Integration: bot PR runs scripts/fetch_effect_links.py (incremental
-    via RSS) + upstream updateToLatest.sh. Merges only if CI build passes.
-  - Release: Fastlane pipeline, TestFlight auto-upload. Submit-to-store
-    trigger (weekly vs monthly vs tag-push) deferred until real user
-    feedback — some users find rapid release cadence annoying.
-  - **Manual-edit safeguard:** maintain a manifest of files we've edited
-    by hand (awpdoc descriptions we wrote ourselves, category overrides,
-    name fixups, etc.). The auto-update job MUST NOT silently overwrite
-    these. If upstream removes or changes a file we've manually edited,
-    the bot opens a flagged issue / fails the PR check rather than
-    discarding our edit. Same rule for any awpdoc we scraped from the
-    blog (`fetch_missing_descriptions.py` output) — once shipped, treat
-    as protected unless the diff is reviewed. +2026-05-30
 - [ ] Community launch — iPad music forums, media outreach with Chris's blessing +2026-05-30 #milestone
 
 ## Done
 
+- [x] Auto-update mechanism for weekly upstream effects — shipped as the unattended "Weekly upstream sync & release" workflow (`.github/workflows/weekly-sync.yml`, Mondays 06:00 UTC, live since 2026-10-31): `scripts/sync_upstream.py` pulls Paul's airwin2rack, mirrors DSP and docs, scrapes airwindows.com, bumps 1.0.x and writes a report; the smoke test gates it; `scripts/release.py` archives, uploads to TestFlight and submits to the App Store; a GitHub issue carries the report and flags any Unclassified effect. Differs from the original sketch: weekly schedule instead of RSS polling and bot PRs, no Fastlane, and it submits to the store every week. (2026-12-09) +2026-05-30 #chore
+- [x] Research DAW default AUv3 sizes / heights — gather the actual plugin-window dimensions hosts open with (AUM, Logic, GarageBand, Cubasis, Loopy Pro, etc.) to inform the constrained-height / compact-mode layout. Approach: instrument, don't guess — a live container-size readout in the About sheet + os_log on size change ships in the next build so real numbers come straight off each host (testers can report theirs too); `supportedViewConfigurations` logging captures what sizes API-aware hosts offer. First step of the responsive UI program. (2026-10-21) +2026-06-11 #question
+- [x] Test search — verify the browser search field works on device in the next TestFlight round (2026-10-21) +2026-06-07 #chore
 - [x] App Store submission — version 1.0 (build 9) submitted for App Review on 2026-10-01 via the App Store Connect API (`scripts/asc.py`): build attached, 10 iPhone 6.9" + 8 iPad 13" screenshots (robot-generated, `ScreenshotTests`), review contact + notes, subtitle updated to "500+ effects, free forever!". Rejected 2026-10-20 (Guideline 2.3.7: subtitle mentioned "free"); subtitle changed to "500+ audio effects", resubmitted, **approved and live on the App Store 2026-10-31** (apps.apple.com/app/id6775213422). (2026-10-01 → 2026-10-31) +2026-10-01 #milestone
 - [x] Subtle mono signifier in the menu list — shipped as a quiet right-aligned M / S column in both effect lists (compact drawer + full browser): fixed-width monospaced letter, secondary ink with M a shade darker so the rarer case reads first; VoiceOver says mono/stereo after the name. The "m→s" (mono-in, stereo-out) marker is dropped — the registry exposes a single mono flag and nothing distinguishes mono-to-stereo effects, so there is no evidence to mark. (2026-09-30) +2026-09-30 #polish
 - [x] Open source packaging — CI workflow + GitHub templates (build instructions and contributor guide already existed in README/CONTRIBUTING). `.github/workflows/ci.yml`: macOS runner regenerates the project with XcodeGen and builds AirwindowsApp for the iOS Simulator with `CODE_SIGNING_ALLOWED=NO` (transitively builds the extension, DSP framework, and UI package; no Apple account needed for a green PR check). Plus a bug-report issue form (mirrors CONTRIBUTING's fields), a feature-request template, `config.yml` linking the Discord + airwindows.com, a PR template with the DSP-untouchable checklist, and a CI badge in the README. Verified the exact CI build command passes locally. (2026-06-17) +2026-06-17 #chore
