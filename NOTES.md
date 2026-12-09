@@ -1372,3 +1372,9 @@ text is hidden, primary ink (white at night, like the favorite star) while it sh
   released. The test now waits for the drawer to be gone, waits for values instead of reading them
   at once, and re-taps once if a tap is lost. Only this test class was re-run locally (iPad Pro
   13-inch M5 simulator, passed); the fault itself was not reproduced on the Mac.
+- 2026-12-09, same day: with the test fixed the run synced and pushed 1.0.10 (build 20), then the
+  archive failed: "Your account has reached the maximum number of certificates". Each release run
+  makes Apple issue a new "Created via API" development certificate on the throwaway runner and
+  never removes it; ten had piled up (Oct 5 to Nov 23, one per run). Revoked all ten by hand
+  (owner's go-ahead) with the new `scripts/asc_revoke_ci_certs.py`; the workflow now runs it before
+  every archive. It only touches DEVELOPMENT certificates named exactly "Created via API".

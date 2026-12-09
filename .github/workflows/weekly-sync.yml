@@ -200,6 +200,17 @@ jobs:
           echo "$P8_BASE64" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8
           echo "ASC_API_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8" >> "$GITHUB_ENV"
 
+      # Each archive on a fresh runner makes Apple issue a new "Created via
+      # API" development certificate whose key dies with the runner. Ten of
+      # them fill the account's limit and the archive then fails (it did on
+      # 2026-12-09). Clear the leftovers first; see the script's header.
+      - name: Revoke leftover CI signing certificates
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: python3 scripts/asc_revoke_ci_certs.py
+
       - name: Release (archive, upload, TestFlight, App Store)
         if: steps.sync.outputs.changed == 'true'
         env:
